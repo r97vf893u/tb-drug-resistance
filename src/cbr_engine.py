@@ -49,7 +49,10 @@ MAX_KEY_DIFFERENCES = 2
 # Rounded before thresholding and ranking, so summation order cannot flip the
 # cutoff or reorder ties.
 MIN_SIMILARITY = 0.55
-DEFAULT_NEIGHBORS = 10
+# Neighborhood size, selected on a held-out cohort where the ranking and the
+# probability score both peak. A smaller one loses the reachable
+# discrimination to sampling noise in the neighbor share.
+DEFAULT_NEIGHBORS = 80
 RANK_PRECISION = 12
 
 # Ranking discounts older cases, floored over a wider span than the base holds.
@@ -167,8 +170,12 @@ class SimilarityCalculator:
 
 # Confidence factors. Retrieval is evidence volume and closeness, consistency
 # is neighbor agreement, evidence is support behind the top regimen.
-GOOD_CASE_COUNT = 8
-EVIDENCE_CASE_TARGET = 5
+# Coverage is met when the case base offers at least a full neighborhood above the
+# similarity cutoff, leaving the term binding only on a base too small or a query too
+# isolated to fill it. The evidence target is half the neighborhood, the share the
+# fixed count of five stood for at ten.
+GOOD_CASE_COUNT = DEFAULT_NEIGHBORS
+EVIDENCE_CASE_TARGET = round(0.5 * DEFAULT_NEIGHBORS)
 CONFIDENCE_WEIGHTS = {'retrieval': 0.40, 'consistency': 0.35, 'evidence': 0.25}
 HIGH_CONFIDENCE = 0.70
 MODERATE_CONFIDENCE = 0.45
@@ -179,11 +186,11 @@ MIXED_PATTERN = 0.40
 
 
 class ConfidenceCalculator:
-    def score(self, similar_cases, outcome_dist, recommendations):
+    def score(self, similar_cases, outcome_dist, recommendations, candidates):
         """Confidence for a non-empty neighbor set, the empty case being the caller's."""
         n = len(similar_cases)
         avg_sim = sum(s for s, _ in similar_cases) / n
-        retrieval = self.retrieval_score(n, avg_sim)
+        retrieval = self.retrieval_score(candidates, avg_sim)
         consistency = self.consistency_score(outcome_dist)
         evidence = self.evidence_score(recommendations)
 
@@ -197,7 +204,8 @@ class ConfidenceCalculator:
             'factors': {
                 'retrieval': {
                     'score': round(retrieval, 2),
-                    'reason': f"{n} cases found, avg similarity {avg_sim:.2f}"},
+                    'reason': f"{n} of {candidates} above the cutoff, "
+                              f"avg similarity {avg_sim:.2f}"},
                 'consistency': {
                     'score': round(consistency, 2),
                     'reason': self.consistency_reason(outcome_dist)},
@@ -217,8 +225,9 @@ class ConfidenceCalculator:
         }
 
     def retrieval_score(self, n, avg_sim):
-        """Coverage and closeness averaged. Retrieval admits nothing below the cutoff,
-        so closeness spans zero to one."""
+        """Coverage and closeness averaged. Coverage counts the cases that cleared the
+        cutoff, which the neighborhood size would otherwise cap. Retrieval admits
+        nothing below the cutoff, which lets closeness span zero to one."""
         count_score = min(1.0, n / GOOD_CASE_COUNT)
         sim_score = (avg_sim - MIN_SIMILARITY) / (1.0 - MIN_SIMILARITY)
         return (count_score + sim_score) / 2
@@ -311,7 +320,7 @@ class OutcomeAnalyzer:
 
 
 def smoothed_share(successes, total):
-    """Laplace-smoothed success share, so the logit calibration fits stays finite."""
+    """Laplace-smoothed success share, which keeps the logit the calibration fits finite."""
     return (successes + 1) / (total + 2)
 
 
@@ -337,16 +346,17 @@ class CaseRetriever:
         return np.maximum(TEMPORAL_FLOOR, 1.0 - (self.reference_year - years) * TEMPORAL_DECAY)
 
     def retrieve(self, query_case, k=DEFAULT_NEIGHBORS):
-        """Nearest cases above the cutoff. Ranking discounts older cases, so the
-        similarity returned is not the sort key, and ties fall to case order."""
+        """Nearest cases above the cutoff, with the number that cleared it. Ranking
+        discounts older cases, so the similarity returned is not the sort key, and
+        ties fall to case order."""
         sims = np.round(self.calculator.scores(query_case), RANK_PRECISION)
         idx = np.flatnonzero(sims >= MIN_SIMILARITY)
         if idx.size == 0:
-            return []
+            return [], 0
 
         ranking = sims[idx] * self.temporal[idx]
         order = idx[np.argsort(-ranking, kind='stable')][:k]
-        return [(float(sims[i]), self.cases[i]) for i in order]
+        return [(float(sims[i]), self.cases[i]) for i in order], int(idx.size)
 
 
 class CBREngine:
@@ -375,7 +385,7 @@ class CBREngine:
         return smoothed_share(sum(c.get('outcome') == 'success' for c in cases), len(cases))
 
     def recommend(self, query_case, k=DEFAULT_NEIGHBORS):
-        similar_cases = self.retriever.retrieve(query_case, k=k)
+        similar_cases, candidates = self.retriever.retrieve(query_case, k=k)
         if not similar_cases:
             return self.default_recommendation(query_case)
 
@@ -389,7 +399,7 @@ class CBREngine:
             'success_rate': self.success_rate(similar_cases),
             'recommendations': recommendations,
             'confidence': self.confidence_calc.score(similar_cases, outcome_dist,
-                                                     recommendations),
+                                                     recommendations, candidates),
             'outcome_analysis': {
                 'distribution': outcome_dist,
                 'risk_factors': self.outcome_analyzer.risk_factors(similar_cases)
@@ -414,13 +424,16 @@ class CBREngine:
         return smoothed_share(successes, len(similar_cases))
 
     def regimen_stats(self, similar_cases):
+        """Support and success share per regimen, smoothed like the reported
+        probability, which keeps one scale across the output and holds a thinly
+        supported regimen off the top of the ranking."""
         stats = {}
         for _, case in similar_cases:
             entry = stats.setdefault(case.get('regimen', 'Unknown'), {'count': 0, 'success': 0})
             entry['count'] += 1
             entry['success'] += case['outcome'] == 'success'
         for entry in stats.values():
-            entry['success_rate'] = entry['success'] / entry['count']
+            entry['success_rate'] = smoothed_share(entry['success'], entry['count'])
         return stats
 
     def regimen_recommendations(self, similar_cases, profile):

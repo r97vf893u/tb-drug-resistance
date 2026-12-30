@@ -16,7 +16,7 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import maximum_bipartite_matching
 
 EVAL_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(EVAL_DIR.parent / "SRC"))
+sys.path.insert(0, str(EVAL_DIR.parent / "src"))
 
 from calibration import (
     fit_platt,
@@ -45,7 +45,6 @@ SEED = 42
 K_FOLDS = 5
 N_CASES = 1000
 BOOTSTRAP_SAMPLES = 1000
-CBR_NEIGHBORS = 10
 
 RESULTS = EVAL_DIR / "validation_results.json"
 EXPERT_CHECKPOINT = EVAL_DIR / ".expert_checkpoint.json"
@@ -141,7 +140,7 @@ def neighbor_regimen_mode(similar_cases, applicable):
 
 
 def evaluate_cbr_case(test_case, engine):
-    analysis = engine.recommend(cbr_query(test_case), k=CBR_NEIGHBORS)
+    analysis = engine.recommend(cbr_query(test_case))
 
     recs = analysis['recommendations']
     predicted_regimen = recs[0]['regimen'] if recs else None
@@ -254,9 +253,7 @@ def calibration_summary(all_results, predictions, cases):
         'temperature_mean': round(float(np.mean(temperatures)), 3),
         'temperature_per_fold': temperatures,
         'platt_per_fold': platts,
-        'platt_note': 'the slope shrinks the score toward the base rate, so most of '
-                      'the lower scaled ECE is shrinkage rather than signal. Ranking '
-                      'is unchanged, so auc against the ceiling is the figure to read',
+        'platt_slope_mean': round(float(np.mean([slope for slope, _ in platts])), 3),
         'reliability': reliability_diagram(predictions),
         'reliability_platt': reliability_diagram(platted),
     }
@@ -449,7 +446,8 @@ def expert_accuracy(results, model):
         'overall': {'rate': round(hits / total, 3) if total else 0.0, 'n': total,
                     'ci_lower': lower, 'ci_upper': upper},
         'by_category': category_rates(scored),
-        'errored': [r['id'] for r in results if r.get('errored')],
+        'errored': [{'id': r['id'], 'cause': r.get('failure')}
+                    for r in results if r.get('errored')],
         'failures': [r for r in scored if not r['passed']],
     }
 
@@ -479,6 +477,9 @@ def validate_expert_system(nl_interface, resume=False):
 
     if not errored:
         expert_checkpoint_clear()
+    if not any(not r.get('errored') for r in results):
+        print("  no query scored, the arm keeps the result the report already holds")
+        return None
     return expert_accuracy(results, MODEL)
 
 
@@ -488,8 +489,8 @@ METHODOLOGY = {
                             f'out-of-fold cases. fold_std is the spread of the per-fold '
                             f'rates and is reported separately, not as the interval',
     'calibration': 'ECE of the predicted success probability against the outcome. The '
-                   'probability is Laplace-smoothed so the logit both scalings fit stays '
-                   'finite, and each scaling is fit per fold on the other folds.',
+                   'probability is Laplace-smoothed, which keeps the logit both scalings '
+                   'fit finite, and each scaling is fit per fold on the other folds.',
     'baseline': 'outcome=majority outcome class, regimen=most-frequent-regimen-per-profile, '
                 'fit per training fold and scored on the held-out fold',
     'regimen_mode': 'diagnostic predictor, the most frequent regimen among retrieved '
@@ -504,15 +505,23 @@ def report_file(expert=None, cbr=None, cryptic=None):
     arms = {'expert_system': expert, 'cbr': cbr, 'cryptic_classification': cryptic}
     fresh = {name: result for name, result in arms.items() if result is not None}
 
+    stamp = datetime.now().isoformat()
     data.update(fresh)
-    data['timestamp'] = datetime.now().isoformat()
+    data['timestamp'] = stamp
     data['arms_this_run'] = sorted(fresh)
+    data.setdefault('arm_timestamps', {}).update(dict.fromkeys(fresh, stamp))
 
     if cbr is not None:
         data['methodology'] = dict(METHODOLOGY, cbr=f"{cbr['k']}-fold stratified cross-validation")
 
     RESULTS.write_text(json.dumps(data, indent=2))
     return data
+
+
+def carried_forward(data):
+    """Arms the report holds from an earlier run, which the merge keeps in place."""
+    return [name for name in ('expert_system', 'cbr', 'cryptic_classification')
+            if name in data and name not in data['arms_this_run']]
 
 
 def rows(title, pairs, indent=2):
@@ -549,9 +558,9 @@ def print_cbr_summary(cbr):
         'regimen': interval(cbr['regimen_accuracy']),
         'regimen mode': interval(cbr['regimen_mode_accuracy']),
         'outcome': interval(cbr['outcome_accuracy']),
-        'ECE': f"{cal['ece']:.4f} raw, {cal['ece_platt_scaled']:.4f} platt scaled, "
-               f"{cal['ece_temperature_scaled']:.4f} temperature scaled "
-               f"(no gain, T={cal['temperature_mean']})",
+        'ECE': f"{cal['ece']:.4f} raw, {cal['ece_platt_scaled']:.4f} platt "
+               f"(a={cal['platt_slope_mean']}), {cal['ece_temperature_scaled']:.4f} "
+               f"temperature (T={cal['temperature_mean']})",
         'Brier': f"{cal['brier']:.4f} raw, {cal['brier_platt_scaled']:.4f} platt scaled, "
                  f"{cal['brier_constant']:.4f} constant at base rate",
         'AUC': f"{cal['auc']:.3f} raw probability, ceiling {cal['ceiling']['auc']:.3f}",
@@ -744,7 +753,7 @@ def print_class_scores(scores, ceiling):
         print(f"  {tier:11s}{r['n']:>8,}{r['sensitivity']:>8.1%}{r['specificity']:>7.1%}"
               f"{r['precision']:>7.1%}{r['f1']:>8.3f}"
               f"{scores['who_catalog']['rates'][tier]['sensitivity']:>14.1%}"
-              f"{(f'{reach:.1%}' if reach else '-'):>9s}")
+              f"{(f'{reach:.1%}' if reach is not None else '-'):>9s}")
 
 
 def print_class_confusion(score):
@@ -808,17 +817,21 @@ def graph_ontology():
 
 
 def system_validation(resume=False):
-    from cbr_cases import case_base
+    """Expert-system arm, which needs the graph and the API. Kept apart from the
+    case-based arm so a missing key cannot withhold a score that needs neither."""
     from nl_interface import NLInterface
 
     ontology = graph_ontology()
     try:
-        expert = validate_expert_system(NLInterface(ontology), resume)
+        return validate_expert_system(NLInterface(ontology), resume)
     finally:
         ontology.close()
 
-    cases = case_base(N_CASES, seed=SEED)
-    return expert, validate_cbr(cases, K_FOLDS, SEED)
+
+def case_validation():
+    from cbr_cases import case_base
+
+    return validate_cbr(case_base(N_CASES, seed=SEED), K_FOLDS, SEED)
 
 
 def main():
@@ -831,9 +844,14 @@ def main():
     expert = cbr = cryptic = None
 
     try:
-        expert, cbr = system_validation(resume)
+        expert = system_validation(resume)
     except Exception as exc:
-        print(f"\nSystem validation skipped, graph or API unavailable ({exc})")
+        print(f"\nExpert system skipped, graph or API unavailable ({exc})")
+
+    try:
+        cbr = case_validation()
+    except Exception as exc:
+        print(f"\nCase-based validation skipped ({exc})")
 
     try:
         cryptic = validate_classification()
@@ -842,6 +860,9 @@ def main():
         print(f"\nClassification validation skipped ({exc})")
 
     data = report_file(expert, cbr, cryptic)
+    stale = carried_forward(data)
+    if stale:
+        print("\nNot recomputed this run, carried forward: " + ", ".join(stale))
     if 'expert_system' in data and 'cbr' in data:
         print_summary(data)
     print(f"\nSaved {RESULTS.name} in {RESULTS.parent.name}")

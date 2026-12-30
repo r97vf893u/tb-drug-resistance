@@ -1,0 +1,15 @@
+{
+  "workbook": "WHO-UCN-TB-2023.7-eng.xlsx",
+  "identifiers_in_effects": {
+    "WHO-UCN-GTB-PCI-2023.5 2.0": 1154127
+  },
+  "identifiers_in_predictions": {
+    "WHO-UCN-GTB-PCI-2023.5 2.0": 810615
+  },
+  "variant_drug_pairs_in_tables": 43098,
+  "carrying_a_catalog_grading": 7539,
+  "matched_in_workbook": 7539,
+  "unmatched_in_workbook": 0,
+  "agreement": 1.0,
+  "disagreements": 0
+}

@@ -47,7 +47,7 @@ GENE_LOOKUP.update({name.lower(): name for name in GENE_LOCUS.values()})
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "Datasets"
 
-# The version separator ships as either a dot or an underscore, so the workbook is
+# The version separator arrives as either a dot or an underscore, and the workbook is
 # matched rather than named.
 CATALOG_PATTERN = "WHO-UCN-TB-2023?7-eng.xlsx"
 

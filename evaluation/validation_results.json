@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-08-11T02:22:58.519898",
+  "timestamp": "2026-12-23T02:26:52.108949",
   "expert_system": {
     "model": "claude-sonnet-4-6",
     "method": "execution match of generated Cypher against a gold query. An unanswerable question scores on rejection, whatever caused it",
@@ -54,9 +54,9 @@
         "category": "lookup",
         "passed": false,
         "result_count": 0,
-        "time_ms": 3386.8,
+        "time_ms": 2621.7,
         "failure": "{code: Memgraph.ClientError.MemgraphError.MemgraphError} {message: Unbound variable: r.}",
-        "cypher": "MATCH (s:Strain {strain_id: 'TB001'})-[:HAS_MUTATION]->(m:Mutation)-[:CONFERS_RESISTANCE]->(d:Drug)\nRETURN d.name as drug, d.class as drug_class, collect(DISTINCT m.mutation_id) as mutations, collect(DISTINCT r.level) as resistance_levels"
+        "cypher": "MATCH (s:Strain {strain_id: 'TB001'})-[:HAS_MUTATION]->(m:Mutation)-[:CONFERS_RESISTANCE]->(d:Drug)\nRETURN d.name as drug, d.class as drug_class, collect(DISTINCT m.mutation_id) as mutations, collect(DISTINCT r.level) as resistance_levels\nORDER BY drug_class, drug"
       }
     ]
   },
@@ -64,22 +64,22 @@
     "k": 5,
     "total_cases": 1000,
     "regimen_accuracy": {
-      "mean": 0.772,
-      "fold_std": 0.018,
-      "ci_lower": 0.745,
-      "ci_upper": 0.798
+      "mean": 0.786,
+      "fold_std": 0.02,
+      "ci_lower": 0.761,
+      "ci_upper": 0.81
     },
     "outcome_accuracy": {
-      "mean": 0.748,
-      "fold_std": 0.039,
-      "ci_lower": 0.721,
-      "ci_upper": 0.774
+      "mean": 0.746,
+      "fold_std": 0.031,
+      "ci_lower": 0.719,
+      "ci_upper": 0.772
     },
     "regimen_mode_accuracy": {
-      "mean": 0.768,
-      "fold_std": 0.025,
-      "ci_lower": 0.742,
-      "ci_upper": 0.795
+      "mean": 0.778,
+      "fold_std": 0.027,
+      "ci_lower": 0.75,
+      "ci_upper": 0.804
     },
     "by_profile": {
       "Susceptible": {
@@ -87,27 +87,27 @@
         "n": 500
       },
       "MonoResistant": {
-        "accuracy": 0.983,
+        "accuracy": 1.0,
         "n": 120
       },
       "PolyResistant": {
-        "accuracy": 0.45,
+        "accuracy": 0.417,
         "n": 60
       },
       "MDR": {
-        "accuracy": 0.35,
+        "accuracy": 0.422,
         "n": 180
       },
       "PreXDR": {
-        "accuracy": 0.562,
+        "accuracy": 0.512,
         "n": 80
       },
       "XDR": {
-        "accuracy": 0.317,
+        "accuracy": 0.4,
         "n": 60
       }
     },
-    "abstentions": 6,
+    "abstentions": 0,
     "baseline": {
       "outcome": 0.746,
       "regimen": 0.793
@@ -119,107 +119,45 @@
         "brier": 0.176,
         "accuracy": 0.755
       },
-      "ece": 0.0942,
-      "brier": 0.1951,
+      "ece": 0.0197,
+      "brier": 0.1801,
       "brier_constant": 0.1895,
-      "auc": 0.5622,
-      "ece_temperature_scaled": 0.103,
-      "ece_platt_scaled": 0.018,
-      "brier_platt_scaled": 0.1891,
-      "temperature_mean": 1.113,
+      "auc": 0.6437,
+      "ece_temperature_scaled": 0.0059,
+      "ece_platt_scaled": 0.0251,
+      "brier_platt_scaled": 0.1813,
+      "temperature_mean": 1.087,
       "temperature_per_fold": [
-        1.238,
-        1.05,
-        1.156,
-        1.057,
-        1.062
+        1.144,
+        1.07,
+        1.118,
+        1.056,
+        1.049
       ],
       "platt_per_fold": [
         [
-          0.252,
-          0.786
+          0.902,
+          -0.039
         ],
         [
-          0.517,
-          0.576
+          1.09,
+          -0.21
         ],
         [
-          0.253,
-          0.839
+          0.8,
+          0.132
         ],
         [
-          0.336,
-          0.809
+          0.898,
+          0.068
         ],
         [
-          0.358,
-          0.792
+          0.914,
+          0.054
         ]
       ],
-      "platt_note": "the slope shrinks the score toward the base rate, so most of the lower scaled ECE is shrinkage rather than signal. Ranking is unchanged, so auc against the ceiling is the figure to read",
+      "platt_slope_mean": 0.921,
       "reliability": [
-        {
-          "bin": "0.0-0.1",
-          "confidence": 0.05,
-          "accuracy": null,
-          "count": 0
-        },
-        {
-          "bin": "0.1-0.2",
-          "confidence": 0.167,
-          "accuracy": 1.0,
-          "count": 1
-        },
-        {
-          "bin": "0.2-0.3",
-          "confidence": 0.25,
-          "accuracy": 0.5,
-          "count": 8
-        },
-        {
-          "bin": "0.3-0.4",
-          "confidence": 0.333,
-          "accuracy": 0.111,
-          "count": 9
-        },
-        {
-          "bin": "0.4-0.5",
-          "confidence": 0.417,
-          "accuracy": 0.625,
-          "count": 16
-        },
-        {
-          "bin": "0.5-0.6",
-          "confidence": 0.559,
-          "accuracy": 0.692,
-          "count": 227
-        },
-        {
-          "bin": "0.6-0.7",
-          "confidence": 0.667,
-          "accuracy": 0.755,
-          "count": 192
-        },
-        {
-          "bin": "0.7-0.8",
-          "confidence": 0.75,
-          "accuracy": 0.8,
-          "count": 275
-        },
-        {
-          "bin": "0.8-0.9",
-          "confidence": 0.833,
-          "accuracy": 0.764,
-          "count": 195
-        },
-        {
-          "bin": "0.9-1.0",
-          "confidence": 0.917,
-          "accuracy": 0.766,
-          "count": 77
-        }
-      ],
-      "reliability_platt": [
         {
           "bin": "0.0-0.1",
           "confidence": 0.05,
@@ -252,40 +190,102 @@
         },
         {
           "bin": "0.5-0.6",
-          "confidence": 0.567,
-          "accuracy": 0.6,
-          "count": 10
+          "confidence": 0.576,
+          "accuracy": 0.602,
+          "count": 88
         },
         {
           "bin": "0.6-0.7",
-          "confidence": 0.672,
-          "accuracy": 0.69,
-          "count": 129
+          "confidence": 0.651,
+          "accuracy": 0.635,
+          "count": 230
         },
         {
           "bin": "0.7-0.8",
-          "confidence": 0.749,
-          "accuracy": 0.758,
-          "count": 751
+          "confidence": 0.751,
+          "accuracy": 0.727,
+          "count": 187
         },
         {
           "bin": "0.8-0.9",
-          "confidence": 0.825,
-          "accuracy": 0.745,
-          "count": 110
+          "confidence": 0.844,
+          "accuracy": 0.826,
+          "count": 459
         },
         {
           "bin": "0.9-1.0",
-          "confidence": 0.95,
+          "confidence": 0.903,
+          "accuracy": 0.889,
+          "count": 36
+        }
+      ],
+      "reliability_platt": [
+        {
+          "bin": "0.0-0.1",
+          "confidence": 0.05,
           "accuracy": null,
           "count": 0
+        },
+        {
+          "bin": "0.1-0.2",
+          "confidence": 0.15,
+          "accuracy": null,
+          "count": 0
+        },
+        {
+          "bin": "0.2-0.3",
+          "confidence": 0.25,
+          "accuracy": null,
+          "count": 0
+        },
+        {
+          "bin": "0.3-0.4",
+          "confidence": 0.35,
+          "accuracy": null,
+          "count": 0
+        },
+        {
+          "bin": "0.4-0.5",
+          "confidence": 0.485,
+          "accuracy": 0.2,
+          "count": 5
+        },
+        {
+          "bin": "0.5-0.6",
+          "confidence": 0.566,
+          "accuracy": 0.667,
+          "count": 96
+        },
+        {
+          "bin": "0.6-0.7",
+          "confidence": 0.649,
+          "accuracy": 0.623,
+          "count": 239
+        },
+        {
+          "bin": "0.7-0.8",
+          "confidence": 0.753,
+          "accuracy": 0.736,
+          "count": 216
+        },
+        {
+          "bin": "0.8-0.9",
+          "confidence": 0.833,
+          "accuracy": 0.84,
+          "count": 425
+        },
+        {
+          "bin": "0.9-1.0",
+          "confidence": 0.903,
+          "accuracy": 0.842,
+          "count": 19
         }
       ]
     }
   },
   "methodology": {
     "confidence_intervals": "95% bootstrap (n=1000) over the pooled out-of-fold cases. fold_std is the spread of the per-fold rates and is reported separately, not as the interval",
-    "calibration": "ECE of the predicted success probability against the outcome. The probability is Laplace-smoothed so the logit both scalings fit stays finite, and each scaling is fit per fold on the other folds.",
+    "calibration": "ECE of the predicted success probability against the outcome. The probability is Laplace-smoothed, which keeps the logit both scalings fit finite, and each scaling is fit per fold on the other folds.",
     "baseline": "outcome=majority outcome class, regimen=most-frequent-regimen-per-profile, fit per training fold and scored on the held-out fold",
     "regimen_mode": "diagnostic predictor, the most frequent regimen among retrieved neighbors, ignoring outcome, to separate objective mismatch from weak retrieval",
     "cbr": "5-fold stratified cross-validation"
@@ -1760,6 +1760,12 @@
   },
   "arms_this_run": [
     "cbr",
-    "cryptic_classification"
-  ]
+    "cryptic_classification",
+    "expert_system"
+  ],
+  "arm_timestamps": {
+    "cbr": "2026-12-23T02:26:52.108949",
+    "cryptic_classification": "2026-12-23T02:26:52.108949",
+    "expert_system": "2026-12-23T02:26:52.108949"
+  }
 }

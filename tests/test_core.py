@@ -6,10 +6,10 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-# SRC/ and Evaluation/ are added to the import path so the core modules below resolve.
+# src/ and evaluation/ are added to the import path so the core modules below resolve.
 
 ROOT = Path(__file__).resolve().parent.parent
-for _folder in (ROOT / "SRC", ROOT / "Evaluation"):
+for _folder in (ROOT / "src", ROOT / "evaluation"):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))
 
@@ -389,6 +389,15 @@ def test_closeness_spans_the_admitted_range(base_cases):
     assert len(scores) > 1
 
 
+def test_coverage_reads_candidates_not_the_capped_count(base_cases):
+    # The neighborhood size truncates the returned list, which held the coverage
+    # term at one for every query. It reads how many cleared the cutoff instead.
+    engine = CBREngine(base_cases)
+    neighbors, candidates = engine.retriever.retrieve(dict(MDR_QUERY), k=5)
+
+    assert len(neighbors) == 5 < candidates
+
+
 def test_explain_reproduces_the_ranking_score(base_cases):
     # explain() feeds the breakdown shown in the UI and scores() feeds the
     # ranking. Both call feature_scores, so this pins the one definition to both
@@ -491,14 +500,18 @@ def test_expert_queries_wellformed():
 
 # seed knowledge graph. static integrity (no database)
 
+SEED_BLOBS = ("genes", "drugs", "mutations", "strains", "strain_data",
+              "transmissions", "patient_infections")
+
+
 def seed_blobs():
-    source = (ROOT / "SRC" / "tb_ontology.py").read_text()
+    source = (ROOT / "src" / "tb_ontology.py").read_text()
     tree = ast.parse(source)
     blobs = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign):
             for target in node.targets:
-                if isinstance(target, ast.Name) and target.id in ("strain_data", "mutations"):
+                if isinstance(target, ast.Name) and target.id in SEED_BLOBS:
                     try:
                         blobs[target.id] = ast.literal_eval(node.value)
                     except Exception:
@@ -905,14 +918,14 @@ def test_seed_mutation_ids_match_their_own_fields():
 def test_compensatory_mutations_are_not_resistance():
     # rpoC restores fitness lost to an rpoB mutation and confers no resistance
     # itself, which is why its gene carries no drug target.
-    import tb_ontology
+    blobs = seed_blobs()
 
-    targets = {g["name"]: g["drug_target"] for g in tb_ontology.genes}
+    targets = {g["name"]: g["drug_target"] for g in blobs["genes"]}
     classes = {"fluoroquinolones": {"levofloxacin", "moxifloxacin"},
                "aminoglycosides": {"amikacin", "kanamycin", "capreomycin"}}
     mismatched = []
 
-    for m in tb_ontology.mutations:
+    for m in blobs["mutations"]:
         if m.get("effect") == "compensatory":
             assert targets[m["gene"]] is None, m["id"]
             continue
@@ -927,12 +940,12 @@ def test_compensatory_mutations_are_not_resistance():
 def test_seed_transmissions_run_forward_in_time():
     # A strain cannot transmit to one collected before it, and nothing else
     # compares the dates against the collection years.
-    import tb_ontology
+    blobs = seed_blobs()
 
-    year = {s["id"]: s["year"] for s in tb_ontology.strains}
-    backward = [(t["source"], t["target"]) for t in tb_ontology.transmissions
+    year = {s["id"]: s["year"] for s in blobs["strains"]}
+    backward = [(t["source"], t["target"]) for t in blobs["transmissions"]
                 if year[t["target"]] < year[t["source"]]]
-    early = [(i["patient"], i["strain"]) for i in tb_ontology.patient_infections
+    early = [(i["patient"], i["strain"]) for i in blobs["patient_infections"]
              if int(i["date"][:4]) < year[i["strain"]]]
 
     assert not backward, backward
@@ -1051,10 +1064,9 @@ def test_cross_resistance_classes_do_not_overlap():
 def test_formulary_is_narrower_than_the_cross_resistance_class():
     # The gap looks like drift, and closing it would let the app offer a drug no
     # longer recommended. config states why; this stops the repair.
-    import tb_ontology
     from config import FLUOROQUINOLONES, INJECTABLES
 
-    modeled = {d["name"] for d in tb_ontology.drugs}
+    modeled = {d["name"] for d in seed_blobs()["drugs"]}
     assert modeled & FLUOROQUINOLONES == {"levofloxacin", "moxifloxacin"}
     assert not {"ciprofloxacin", "ofloxacin"} & modeled
 
@@ -1348,7 +1360,6 @@ def test_efflux_loci_resolve_to_their_own_symbols():
     # Rv0678 is mmpR5, the repressor. Rv0676c is mmpL5, the pump it represses.
     # They were crossed, which put two loci under one symbol and split the real
     # gene across the seed name and the catalog name.
-    import tb_ontology
     from who_catalog import WHOCatalog
 
     assert WHOCatalog.normalize_gene("Rv0678") == "mmpR5"
@@ -1356,7 +1367,7 @@ def test_efflux_loci_resolve_to_their_own_symbols():
     assert WHOCatalog.normalize_gene("Rv0450c") == "mmpL4"
     assert gene_catalog(["Rv0678", "Rv0676c"]).unmapped_genes() == {}
 
-    seed = {g["name"]: g["locus"] for g in tb_ontology.genes}
+    seed = {g["name"]: g["locus"] for g in seed_blobs()["genes"]}
     assert seed["mmpR5"] == "Rv0678"
 
 
@@ -1410,3 +1421,19 @@ def test_grading_cut_admits_one_and_two():
     })
 
     assert sorted(WHOCatalog.graded_rows(frame)["confidence"]) == ["high", "moderate"]
+
+
+@pytest.mark.parametrize("blob,expected", (
+    ("{'WHO HGVS': 'p.Ser450Leu', 'FINAL CONFIDENCE GRADING': '1) Assoc w R'}",
+     ("p.Ser450Leu", "1) Assoc w R")),
+    ("{'WHO HGVS': 'p.Ser450Leu'}", ("p.Ser450Leu", None)),
+    ("{'FINAL CONFIDENCE GRADING': '1) Assoc w R'}", (None, "1) Assoc w R")),
+    ("produced by a reporting rule", (None, None)),
+    (None, (None, None)),
+))
+def test_evidence_fields_reads_a_grading_or_abstains(blob, expected):
+    # A row written by a reporting rule carries no catalog entry, and must drop
+    # out of the comparison rather than count as a disagreement.
+    from catalog_provenance import evidence_fields
+
+    assert evidence_fields(blob) == expected

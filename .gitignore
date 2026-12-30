@@ -1,9 +1,9 @@
 # ---- Local working files ----
-/Results.rtf
-/smoke_test.sh
-/considerations.rtf
-/Portfolio_Plan.docx
-/TB_Hybrid_Model.pptx
+*.rtf
+*.doc
+*.docx
+*.ppt
+*.pptx
 # ---- Third-party data: not redistributed (see DEPLOYME.md section 4 to obtain) ----
 /Datasets/
 # ---- Environments (never commit) ----
@@ -22,7 +22,8 @@ venv/
 *.egg-info/
 .mypy_cache/
 # ---- Generated / transient ----
-Evaluation/.expert_checkpoint.json
+evaluation/.expert_checkpoint.json
+eda/catalog_disagreements.csv
 # ---- Office temp / lock files ----
 ~$*
 # ---- macOS / editors ----

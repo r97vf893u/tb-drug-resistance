@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import streamlit as st
 
 from cbr_engine import CaseStore, graph_cases
-from nl_interface import LLMUnavailable, NLInterface
+from nl_interface import SHOWN_RESULTS, LLMUnavailable, NLInterface
 from tb_ontology import TBOntology
 
 st.set_page_config(
@@ -304,7 +304,7 @@ def cbr_similar_block(cbr_output):
     explained = cbr_output.get('explained_cases', [])
     if explained:
         st.write("**Similar Cases - with explanations:**")
-        for exp_case in explained[:5]:
+        for exp_case in explained:
             similar_case_block(exp_case)
         return
 
@@ -348,7 +348,7 @@ def technical_details_block(cypher, results):
 
     if results:
         with st.expander("View Raw Query Results"):
-            st.json(results[:20] if len(results) > 20 else results)
+            st.json(results[:SHOWN_RESULTS])
 
 
 @dataclass

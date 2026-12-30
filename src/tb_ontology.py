@@ -443,7 +443,7 @@ class TBOntology:
     def who_mutations(self, filepath=None):
         """Merge the catalog over the seed graph. The catalog is authoritative, so SET
         is unconditional and a seed mutation sharing an id has its confidence, tier,
-        and edge level replaced. Use ON CREATE SET to keep the seed levels."""
+        and edge level replaced."""
         catalog = WHOCatalog(filepath)
 
         total = 0
@@ -474,8 +474,8 @@ class TBOntology:
         """
 
         with self.driver.session() as session:
-            result = session.run(query)
-            total = result.single()['total'] if result else 0
+            record = session.run(query).single()
+            total = record['total'] if record else 0
         print(f"WHO-sourced mutation nodes: {total:,}")
         return total
 

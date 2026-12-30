@@ -10,7 +10,7 @@ import pandas as pd
 from scipy.stats import chi2, norm, rankdata
 
 EVAL_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(EVAL_DIR.parent / "SRC"))
+sys.path.insert(0, str(EVAL_DIR.parent / "src"))
 
 from feature_engineering import DATA, drug_map, flat, named_calls
 from rule_engine import RuleEngine

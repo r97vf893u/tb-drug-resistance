@@ -7,11 +7,21 @@ import anthropic
 from anthropic import Anthropic
 
 from cbr_cases import DEFAULT_CASES
-from cbr_engine import DEFAULT_NEIGHBORS, CaseStore, CBREngine
+from cbr_engine import (
+    DEFAULT_AGE,
+    DEFAULT_HIV,
+    DEFAULT_PROFILE,
+    DEFAULT_REGION,
+    DEFAULT_SEX,
+    CaseStore,
+    CBREngine,
+)
 from config import DRUG_ALIASES, EXAMPLES, SCHEMA
 from rule_engine import RuleEngine
 
 MODEL = "claude-sonnet-4-6"
+# Rows handed to the model. The prompt states the same count, which names a cut set.
+SHOWN_RESULTS = 20
 REQUEST_TIMEOUT = 30.0
 MAX_RETRIES = 4
 BACKOFF_BASE = 0.5
@@ -321,12 +331,6 @@ CYPHER QUERY:"""
         return match.group() if match else None
 
     def patient_data_query(self, patient_id):
-        check_query = "MATCH (p:Patient {patient_id: $pid}) RETURN p.patient_id LIMIT 1"
-        exists = self.ontology.query(check_query, {'pid': patient_id})
-
-        if not exists:
-            return None
-
         query = """
         MATCH (p:Patient {patient_id: $pid})-[:INFECTED_WITH]->(s:Strain)
         OPTIONAL MATCH (s)-[:HAS_PROFILE]->(r:ResistanceProfile)
@@ -353,16 +357,16 @@ CYPHER QUERY:"""
             return None
 
         query_case = {
-            'profile': patient_data.get('profile') or 'Susceptible',
-            'hiv_status': patient_data.get('hiv_status', 'negative'),
-            'age': patient_data.get('age', 40),
-            'sex': patient_data.get('sex', 'M'),
-            'region': patient_data.get('region') or 'global',
+            'profile': patient_data.get('profile') or DEFAULT_PROFILE,
+            'hiv_status': patient_data.get('hiv_status', DEFAULT_HIV),
+            'age': patient_data.get('age', DEFAULT_AGE),
+            'sex': patient_data.get('sex', DEFAULT_SEX),
+            'region': patient_data.get('region') or DEFAULT_REGION,
             'diabetes': bool(patient_data.get('diabetes')),
             'previous_treatment': bool(patient_data.get('previous_treatment'))
         }
 
-        analysis = self.cbr_engine.recommend(query_case, k=DEFAULT_NEIGHBORS)
+        analysis = self.cbr_engine.recommend(query_case)
         analysis['explained_cases'] = self.cbr_engine.explanations(
             query_case, analysis['similar_cases'])
         return analysis
@@ -439,7 +443,7 @@ Rules Applied: {', '.join(rule_output['rules_fired'])}
         if not cbr_output:
             return ""
 
-        top_regimens = ', '.join([r['regimen'] for r in cbr_output['recommendations'][:3]])
+        top_regimens = ', '.join(r['regimen'] for r in cbr_output['recommendations'])
 
         return f"""
 
@@ -460,7 +464,7 @@ Top Recommendations: {top_regimens}
             return self.fallback_summary(results, rule_output, cbr_output)
 
     def answer_prompt(self, user_question, cypher, results, rule_output, cbr_output):
-        shown = results[:20] if len(results) > 20 else results
+        shown = results[:SHOWN_RESULTS]
         rule_text = self.rule_context(rule_output)
         cbr_text = self.cbr_context(cbr_output)
 
@@ -483,7 +487,7 @@ Provide:
 4. If expert system analysis provided, integrate the recommendations naturally. Treat every drug listed under exclusions as contraindicated - never present an excluded drug as an available or recommended treatment option
 5. A drug with no resistance mutation in the graph is untested, not susceptible. Roughly a fifth of measured resistance carries no graded mutation, so never describe such a drug as susceptible, safe, or an available option, and do not list them as alternatives
 6. If case-based reasoning provided, mention similar case evidence
-7. Note if results were truncated (showing first 20 of {len(results)})
+7. Note if results were truncated (showing first {SHOWN_RESULTS} of {len(results)})
 
 Use plain text with no emoji and no decorative symbols. Keep the response concise and professional. Use bullet points for lists."""
 

@@ -187,4 +187,6 @@ The notebook at [eda/eda.ipynb](eda/eda.ipynb) documents the data work behind th
 
 ## License
 
-The code is released under the MIT License. The datasets are not redistributed here and carry their own terms. CRyPTIC release 3.4.0 is under CC BY 4.0, and the WHO catalog, second edition, is under CC BY-NC-SA 3.0 IGO. Both require attribution, which References supplies, and the WHO license prohibits commercial use of the catalog.
+The code is released under the MIT License. The source datasets are not included here and carry their own terms, with CRyPTIC release 3.4.0 under CC BY 4.0 and the WHO catalog, second edition, under CC BY-NC-SA 3.0 IGO. Both require attribution, which References supplies.
+
+The committed result files carry one extract of the CRyPTIC release, the 98 isolates where the catalog is right and the engine is not, each with its identifier, measured tier and graded mutations. CC BY 4.0 permits that extract under attribution. No content from the WHO workbook is committed, because the catalog calls reported here are read from the CRyPTIC tables and arrive under the same CC BY 4.0 terms. The non-commercial clause binds anyone who downloads the WHO workbook to run this system, and not this repository.

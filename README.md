@@ -165,9 +165,9 @@ The notebook at [eda/eda.ipynb](eda/eda.ipynb) documents the data work behind th
 
 ### WHO Guidelines
 
-5. World Health Organization. (2023). *Catalogue of mutations in Mycobacterium tuberculosis complex and their association with drug resistance* (2nd ed.). License: CC BY-NC-SA 3.0 IGO.
-6. World Health Organization. (2022). *WHO consolidated guidelines on tuberculosis. Module 4, drug-resistant tuberculosis treatment, 2022 update*. (the source the treatment rules cite)
-7. World Health Organization. (2025). *WHO consolidated guidelines on tuberculosis. Module 4, treatment and care*.
+5. *Catalogue of mutations in Mycobacterium tuberculosis complex and their association with drug resistance, second edition*. Geneva: World Health Organization; 2023. Licence: CC BY-NC-SA 3.0 IGO. (the catalog the graph and both comparison arms grade against)
+6. *WHO consolidated guidelines on tuberculosis. Module 4, drug-resistant tuberculosis treatment, 2022 update*. Geneva: World Health Organization; 2022. Licence: CC BY-NC-SA 3.0 IGO. (the source the treatment rules cite)
+7. *WHO consolidated guidelines on tuberculosis. Module 4, treatment and care*. Geneva: World Health Organization; 2025. Licence: CC BY-NC-SA 3.0 IGO.
 8. Walker, T. M., et al. (2022). The 2021 WHO catalogue of Mycobacterium tuberculosis complex mutations. *The Lancet Microbe*, 3(4), e265-e273.
 
 ### Calibration
@@ -189,4 +189,4 @@ The notebook at [eda/eda.ipynb](eda/eda.ipynb) documents the data work behind th
 
 The code is released under the MIT License. The source datasets are not included here and carry their own terms, with CRyPTIC release 3.4.0 under CC BY 4.0 and the WHO catalog, second edition, under CC BY-NC-SA 3.0 IGO. Both require attribution, which References supplies.
 
-The committed result files carry one extract of the CRyPTIC release, the 98 isolates where the catalog is right and the engine is not, each with its identifier, measured tier and graded mutations. CC BY 4.0 permits that extract under attribution. No content from the WHO workbook is committed, because the catalog calls reported here are read from the CRyPTIC tables and arrive under the same CC BY 4.0 terms. The non-commercial clause binds anyone who downloads the WHO workbook to run this system, and not this repository.
+The committed result files carry one extract of the CRyPTIC release, the 98 isolates where the catalog is right and the engine is not, each with its identifier, measured tier and graded mutations. CC BY 4.0 permits that extract under attribution. Summary counts from the WHO catalog appear in this document, in the deployment guide and in the exploratory notebook, covering how many variant and drug pairs the catalog holds and how its gradings fall across the grading groups. That material stays under CC BY-NC-SA 3.0 IGO, which asks for attribution, restricts commercial use, and requires an adaptation to carry the same terms. Reference 5 supplies the citation WHO prescribes, and [NOTICE.md](NOTICE.md) sets out both sets of terms beside what this repository holds under each. The workbook is not redistributed, and no variant entry or per-variant grading from it appears here.

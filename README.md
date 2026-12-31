@@ -28,7 +28,7 @@ These tiers follow the WHO definitions used before 2021, for reasons given in Li
 
 ## Interactive demo
 
-The project includes a Streamlit application that answers questions written in English and shows the reasoning behind each answer. The example below asks, "What treatment should patient P003 receive?" The response appears in four tabs, the rule trace, the similar cases, and the generated query in Cypher which is the language of the graph database.
+The project includes a Streamlit application that answers questions written in English and shows the reasoning behind each answer. The example below asks, "What treatment should patient P003 receive?" The response appears in four tabs, the answer, the rule trace, the similar cases, and the generated query in Cypher, which is the language of the graph database.
 
 ![The app answering a treatment query for patient P003, showing the diagnosis, the XDR classification, and the contraindicated drugs beside the mutation or class rule that excludes each one](assets/query-results.png)
 
@@ -91,7 +91,7 @@ A ceiling is the highest score achievable from the features the method can read.
 
 The platform is built on the [WHO mutation catalog, second edition](https://www.who.int/publications/i/item/9789240082410). A [third edition](https://www.who.int/publications/i/item/9789240124653) has since been published, but the second is used here because it is the edition that grades the variants in the validation data.
 
-The validation uses [CRyPTIC release 3.4.0](https://doi.org/10.5281/zenodo.15680920), which pairs graded whole-genome variants with laboratory phenotypes. All 65,588 isolates with a usable drug-susceptibility result are scored. Of these, 53,735 also carry genomic data. The other 11,853 doesnt not use any rule and are classified below-MDR for lack of input.
+The validation uses [CRyPTIC release 3.4.0](https://doi.org/10.5281/zenodo.15680920), which pairs graded whole-genome variants with laboratory phenotypes. All 65,588 isolates with a usable drug-susceptibility result are scored. Of these, 53,735 also carry genomic data. The other 11,853 do not use any rule and are classified below-MDR for lack of input.
 
 The release includes two sources of phenotype. The drug susceptibility testing (DST) supplies the reference labels, and the UKMYC plate is a laboratory assay that tests a fixed panel of drugs. They agree on 94.8 percent of the 21,568 isolates measured by both. In all 1,117 disagreements, the UKMYC profile is the less resistant of the two. Much of that gap reflects coverage instead of contradiction. Of the 2,808 resistance calls UKMYC did not match, 1,442 name a drug its panel never tested, and the other 1,366 name a drug it tested and read as susceptible.
 

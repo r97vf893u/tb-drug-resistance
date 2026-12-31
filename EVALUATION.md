@@ -123,7 +123,7 @@ The predicted probability is the share of the eighty retrieved neighbors that su
 
 The expected calibration error of the smoothed probability is 0.0197 and the Brier score 0.1801. A constant prediction at the base rate scores 0.1895, which the smoothed probability beats by 0.0094. That constant is fitted to the outcomes it predicts, which makes it the strongest baseline of its kind and a conservative comparison.
 
-Temperature scaling averages 1.087, with fold values from 1.049 to 1.144, and lowers the calibration error from 0.0197 to 0.0059. Platt scaling fits slopes from 0.800 to 1.090, averaging 0.921, and raises the error to 0.0251 while improving the Brier score marginally to 0.1813. Both methods are fit on four folds and applied to the held-out fold, which keeps every case out of the fit that scores it. The Platt slopes sitting near one indicate a fit close to the identity, which suggests neither scaling pulls scores toward the base rate to any great extent.
+Temperature scaling averages 1.087, with fold values from 1.049 to 1.144, and lowers the calibration error from 0.0197 to 0.0059. Platt scaling fits slopes from 0.800 to 1.090, averaging 0.921, and raises the error to 0.0251 while worsening the Brier score marginally to 0.1813. Both methods are fit on four folds and applied to the held-out fold, which keeps every case out of the fit that scores it. The Platt slopes sitting near one indicate a fit close to the identity, which suggests neither scaling pulls scores toward the base rate to any great extent.
 
 Neither scaling changes the ranking, which leaves the area under the curve of 0.6437 as the measure of discrimination.
 
